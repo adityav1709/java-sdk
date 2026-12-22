@@ -21,7 +21,7 @@ public final class ActorStateChange {
   /**
    * State being changed.
    */
-  private final ActorState state;
+  private final ActorState<?> state;
 
   /**
    * Type of change {@link ActorStateChangeKind}.
@@ -34,7 +34,7 @@ public final class ActorStateChange {
    * @param state     State being changed.
    * @param changeKind Kind of change.
    */
-  ActorStateChange(ActorState state, ActorStateChangeKind changeKind) {
+  ActorStateChange(ActorState<?> state, ActorStateChangeKind changeKind) {
     this.state = state;
     this.changeKind = changeKind;
   }
@@ -44,7 +44,7 @@ public final class ActorStateChange {
    *
    * @return state.
    */
-  ActorState getState() {
+  ActorState<?> getState() {
     return state;
   }
 

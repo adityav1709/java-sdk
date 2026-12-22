@@ -58,6 +58,8 @@ public class DaprGrpcClientTest {
 
     private static final String TTL_KEY = "MyKeyWithTtl";
 
+    private static final String UNREADABLE_TTL_KEY = "MyKeyWithUnreadableTtl";
+
     private static final String ACTOR_EXCEPTION = "1_exception";
 
     private static final String REMINDER_NAME = "myreminder";
@@ -124,6 +126,14 @@ public class DaprGrpcClientTest {
     }
 
     @Test
+    public void getActorStateWithUnreadableTtlExpireTimeHasNoExpiration() {
+        Mono<ActorState<byte[]>> result = client.getState(ACTOR_TYPE, ACTOR_ID, UNREADABLE_TTL_KEY);
+        ActorState<byte[]> state = result.block();
+        assertArrayEquals(RESPONSE_PAYLOAD, state.getValue());
+        assertNull(state.getExpiration());
+    }
+
+    @Test
     public void getActorStateWithoutTtlExpireTimeHasNoExpiration() {
         Mono<ActorState<byte[]>> result = client.getState(ACTOR_TYPE, ACTOR_ID, KEY);
         assertNull(result.block().getExpiration());
@@ -169,6 +179,31 @@ public class DaprGrpcClientTest {
         DaprActorsProtos.TransactionalActorStateOperation delete =
                 this.lastTransactionRequest.getOperations(1);
         assertFalse(delete.getMetadataMap().containsKey("ttlInSeconds"));
+    }
+
+    @Test
+    public void saveActorStateTransactionallyRoundsTtlUp() {
+        // 1.5s left must not be sent as 1s: the store would expire the key before the cache does.
+        List<ActorStateOperation> operations = Arrays.asList(
+                new ActorStateOperation("upsert",
+                        new ActorState("mykey", "hello world".getBytes(), Instant.now().plusMillis(1500))),
+                new ActorStateOperation("delete", new ActorState("mykey", null, null)));
+
+        client.saveStateTransactionally(ACTOR_TYPE, ACTOR_ID, operations).block();
+
+        assertEquals("2", this.lastTransactionRequest.getOperations(0).getMetadataOrThrow("ttlInSeconds"));
+    }
+
+    @Test
+    public void saveActorStateTransactionallyWithPastExpirationUsesMinimumTtl() {
+        List<ActorStateOperation> operations = Arrays.asList(
+                new ActorStateOperation("upsert",
+                        new ActorState("mykey", "hello world".getBytes(), Instant.now().minusSeconds(30))),
+                new ActorStateOperation("delete", new ActorState("mykey", null, null)));
+
+        client.saveStateTransactionally(ACTOR_TYPE, ACTOR_ID, operations).block();
+
+        assertEquals("1", this.lastTransactionRequest.getOperations(0).getMetadataOrThrow("ttlInSeconds"));
     }
 
     @Test
@@ -323,7 +358,7 @@ public class DaprGrpcClientTest {
         public void getActorState(DaprActorsProtos.GetActorStateRequest request,
                                   StreamObserver<DaprActorsProtos.GetActorStateResponse> responseObserver) {
             assertEquals(ACTOR_TYPE, request.getActorType());
-            assertTrue(KEY.equals(request.getKey()) || TTL_KEY.equals(request.getKey()));
+            assertTrue(List.of(KEY, TTL_KEY, UNREADABLE_TTL_KEY).contains(request.getKey()));
             assertEquals(ACTOR_ID, request.getActorId());
             switch (request.getActorId()) {
                 case ACTOR_ID:
@@ -332,6 +367,8 @@ public class DaprGrpcClientTest {
                           .setData(ByteString.copyFrom(RESPONSE_PAYLOAD));
                   if (TTL_KEY.equals(request.getKey())) {
                     response.putMetadata("ttlExpireTime", Instant.now().plusSeconds(3600).toString());
+                  } else if (UNREADABLE_TTL_KEY.equals(request.getKey())) {
+                    response.putMetadata("ttlExpireTime", "not-a-timestamp");
                   }
                   populateObserver(responseObserver, response.build());
                     return;

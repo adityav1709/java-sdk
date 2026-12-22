@@ -27,15 +27,15 @@ final class ActorStateOperation {
   /**
    * State to be persisted.
    */
-  private ActorState state;
+  private ActorState<?> state;
 
   /**
    * Instantiates a new Actor Timer.
    *
    * @param operationType Type of state operation.
-   * @param state Key to be persisted.
+   * @param state State to be persisted.
    */
-  ActorStateOperation(String operationType, ActorState state) {
+  ActorStateOperation(String operationType, ActorState<?> state) {
     this.operationType = operationType;
     this.state = state;
   }
@@ -54,7 +54,7 @@ final class ActorStateOperation {
    *
    * @return State to be persisted.
    */
-  public ActorState getState() {
+  public ActorState<?> getState() {
     return state;
   }
 

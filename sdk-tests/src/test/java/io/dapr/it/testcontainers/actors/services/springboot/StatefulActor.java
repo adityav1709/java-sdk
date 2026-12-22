@@ -15,9 +15,22 @@ package io.dapr.it.testcontainers.actors.services.springboot;
 
 public interface StatefulActor {
 
+  int SHORT_TTL_SECONDS = 5;
+
+  int LONG_TTL_SECONDS = 60;
+
   void writeMessage(String something);
 
-  void writeMessageWithTtl(String something);
+  /**
+   * Writes the message with a {@link #SHORT_TTL_SECONDS} time to live.
+   */
+  void writeMessageWithShortTtl(String something);
+
+  /**
+   * Writes the message with a {@link #LONG_TTL_SECONDS} time to live: long enough to restart the app
+   * and read the message back from the state store before it expires.
+   */
+  void writeMessageWithLongTtl(String something);
 
   String readMessage();
 

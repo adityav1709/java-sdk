@@ -83,21 +83,23 @@ public class ActorStateManager {
   }
 
   /**
-   * Adds a given key/value to the Actor's state store's cache, with an expiration.
-   * The cached value is not served once it expires.
+   * Adds a given key/value to the Actor's state store's cache, with a time to live.
+   * A null, zero, or negative TTL stores the value with no expiration.
+   * The cached value is not served once it expires, and a state that has expired
+   * can be added again.
    *
    * <p>Actor state TTL is a preview feature in the Dapr runtime: saving a state with an
    * expiration fails unless the ActorStateTTL feature is enabled. The cache only knows
    * the expiration when the state store returns it (ttlExpireTime); stores that do not,
    * such as Redis, keep serving the cached value until the store itself expires it.
    *
-   * @param stateName  Name of the state being added.
-   * @param value      Value to be added.
-   * @param expiration When the state expires, or null for no expiration.
-   * @param <T>        Type of the object being added.
+   * @param stateName Name of the state being added.
+   * @param value     Value to be added.
+   * @param ttl       Time to live.
+   * @param <T>       Type of the object being added.
    * @return Asynchronous void operation.
    */
-  public <T> Mono<Void> add(String stateName, T value, Instant expiration) {
+  public <T> Mono<Void> add(String stateName, T value, Duration ttl) {
     return Mono.fromSupplier(() -> {
       if (stateName == null) {
         throw new IllegalArgumentException("State's name cannot be null.");
@@ -109,9 +111,10 @@ public class ActorStateManager {
           if (this.stateChangeTracker.containsKey(stateName)) {
             StateChangeMetadata metadata = this.stateChangeTracker.get(stateName);
 
-            if (metadata.kind == ActorStateChangeKind.REMOVE) {
+            // An expired state is gone, the same as one marked for removal.
+            if (metadata.isExpired() || (metadata.kind == ActorStateChangeKind.REMOVE)) {
               this.stateChangeTracker.put(
-                  stateName, new StateChangeMetadata(ActorStateChangeKind.UPDATE, value, expiration));
+                  stateName, new StateChangeMetadata(ActorStateChangeKind.UPDATE, value, buildExpiration(ttl)));
               return true;
             }
 
@@ -123,7 +126,7 @@ public class ActorStateManager {
           }
 
           this.stateChangeTracker.put(
-              stateName, new StateChangeMetadata(ActorStateChangeKind.ADD, value, expiration));
+              stateName, new StateChangeMetadata(ActorStateChangeKind.ADD, value, buildExpiration(ttl)));
           return true;
         }))
         .then();
@@ -326,6 +329,12 @@ public class ActorStateManager {
           continue;
         }
 
+        if (tuple.getValue().isExpired()) {
+          // The value expired before it was saved. Delete the key, so the value it replaced does not come back.
+          changes.add(new ActorStateChange(new ActorState<>(tuple.getKey(), null), ActorStateChangeKind.REMOVE));
+          continue;
+        }
+
         var actorState = new ActorState<>(tuple.getKey(), tuple.getValue().value, tuple.getValue().expiration);
         changes.add(new ActorStateChange(actorState, tuple.getValue().kind));
       }
@@ -355,7 +364,8 @@ public class ActorStateManager {
   private void flush() {
     for (Map.Entry<String, StateChangeMetadata> tuple : this.stateChangeTracker.entrySet()) {
       String stateName = tuple.getKey();
-      if (tuple.getValue().kind == ActorStateChangeKind.REMOVE) {
+      if (tuple.getValue().isExpired() || (tuple.getValue().kind == ActorStateChangeKind.REMOVE)) {
+        // Expired entries are dropped too, so the next read asks the state store again.
         this.stateChangeTracker.remove(stateName);
       } else {
         StateChangeMetadata metadata =

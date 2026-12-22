@@ -33,8 +33,13 @@ public class StatefulActorImpl extends AbstractActor implements StatefulActor {
   }
 
   @Override
-  public void writeMessageWithTtl(String something) {
-    super.getActorStateManager().set("message", something, Duration.ofSeconds(2)).block();
+  public void writeMessageWithShortTtl(String something) {
+    super.getActorStateManager().set("message", something, Duration.ofSeconds(SHORT_TTL_SECONDS)).block();
+  }
+
+  @Override
+  public void writeMessageWithLongTtl(String something) {
+    super.getActorStateManager().set("message", something, Duration.ofSeconds(LONG_TTL_SECONDS)).block();
   }
 
   @Override

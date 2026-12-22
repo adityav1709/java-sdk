@@ -29,7 +29,9 @@ import reactor.core.publisher.MonoSink;
 
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
@@ -90,11 +92,7 @@ class DaprClientImpl implements DaprClient {
 
     return Mono.<DaprActorsProtos.GetActorStateResponse>create(it ->
             client.getActorState(req, createStreamObserver(it))).map(r -> {
-              var expirationStr = r.getMetadataOrDefault("ttlExpireTime", null);
-              Instant expiration = null;
-              if ((expirationStr != null) && !expirationStr.isEmpty()) {
-                expiration = Instant.parse(expirationStr);
-              }
+              Instant expiration = parseExpiration(r.getMetadataOrDefault("ttlExpireTime", null));
               return new ActorState<>(keyName, r.getData().toByteArray(), expiration);
             });
   }
@@ -115,7 +113,10 @@ class DaprClientImpl implements DaprClient {
       Instant expiration = op.getState().getExpiration();
       Long ttlInSeconds = null;
       if (expiration != null) {
-        ttlInSeconds = expiration.getEpochSecond() - Instant.now().getEpochSecond();
+        // Round up: the store counts whole seconds and must not expire the key before the cache does.
+        long ttlInMillis = Duration.between(Instant.now(), expiration).toMillis();
+        // ActorStateManager deletes a state that already expired; 1s covers one expiring right now.
+        ttlInSeconds = Math.max(1L, (ttlInMillis + 999) / 1000);
       }
       DaprActorsProtos.TransactionalActorStateOperation.Builder opBuilder =
           DaprActorsProtos.TransactionalActorStateOperation.newBuilder()
@@ -123,10 +124,6 @@ class DaprClientImpl implements DaprClient {
               .setKey(key);
 
       if (ttlInSeconds != null) {
-        if (ttlInSeconds <= 0) {
-          // already expired, min is 1s.
-          ttlInSeconds = 1L;
-        }
         opBuilder.putMetadata("ttlInSeconds", ttlInSeconds.toString());
       }
 
@@ -241,6 +238,25 @@ class DaprClientImpl implements DaprClient {
             .build();
 
     return Mono.<Empty>create(it -> client.unregisterActorTimer(req, createStreamObserver(it))).then().then();
+  }
+
+  /**
+   * Parses the expiration a state store returned for a key (ttlExpireTime, RFC 3339).
+   *
+   * @param ttlExpireTime Expiration as returned by the state store, possibly null or empty.
+   * @return Expiration, or null when there is none or it cannot be read. The value is then
+   *         served until the state store expires it, as with a store that returns no expiration.
+   */
+  private static Instant parseExpiration(String ttlExpireTime) {
+    if ((ttlExpireTime == null) || ttlExpireTime.isEmpty()) {
+      return null;
+    }
+
+    try {
+      return Instant.parse(ttlExpireTime);
+    } catch (DateTimeParseException e) {
+      return null;
+    }
   }
 
   /**
