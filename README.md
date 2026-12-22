@@ -46,7 +46,7 @@ IDE setup and the tools needed to work on the SDK itself are under [Development]
 
 ### Importing Dapr's Java SDK
 
-> **Spring Boot compatibility:** from **1.19.0** onward, the SDK's Spring integration targets **Spring Boot 4.0**. If you are on **Spring Boot 3.5**, use the **1.18.x** line instead. See **[SUPPORT.md](SUPPORT.md)** for the full compatibility matrix and version-support policy.
+> **Spring Boot compatibility:** from **1.20.0** onward, the SDK's Spring integration targets **Spring Boot 4.1** and is tested against **4.2**. If you are on **Spring Boot 4.0**, use the **1.19.x** line. If you are on **Spring Boot 3.5**, use the **1.18.x** line. See **[SUPPORT.md](SUPPORT.md)** for the full compatibility matrix and version-support policy.
 
 #### Using a BOM (recommended)
 
@@ -73,7 +73,7 @@ For Maven:
       <dependency>
         <groupId>io.dapr</groupId>
         <artifactId>dapr-sdk-bom</artifactId>
-        <version>1.19.1</version>
+        <version>1.19.3</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -85,19 +85,19 @@ For Maven:
     <dependency>
       <groupId>io.dapr</groupId>
       <artifactId>dapr-sdk</artifactId>
-      <version>1.19.1</version>
+      <version>1.19.3</version>
     </dependency>
     <!-- Dapr's SDK for Actors (optional). -->
     <dependency>
       <groupId>io.dapr</groupId>
       <artifactId>dapr-sdk-actors</artifactId>
-      <version>1.19.1</version>
+      <version>1.19.3</version>
     </dependency>
     <!-- Dapr's SDK integration with SpringBoot (optional). -->
     <dependency>
       <groupId>io.dapr</groupId>
       <artifactId>dapr-sdk-springboot</artifactId>
-      <version>1.19.1</version>
+      <version>1.19.3</version>
     </dependency>
     ...
   </dependencies>
@@ -111,13 +111,15 @@ dependencies {
     implementation platform('io.dapr:dapr-sdk-bom:1.19.0')
 
     // Dapr's core SDK with all features, except Actors.
-    compile('io.dapr:dapr-sdk:1.19.1')
+    compile('io.dapr:dapr-sdk:1.19.3')
     // Dapr's SDK for Actors (optional).
     implementation 'io.dapr:dapr-sdk-actors'
 }
 ```
 
 ##### Spring Boot projects
+
+Your Spring Boot parent or BOM sets the Spring Boot version, not the Dapr BOM. See [SUPPORT.md](SUPPORT.md#which-spring-boot-version-you-get) for the supported Spring Boot versions and the BOM import order.
 
 For Maven:
 ```xml
@@ -128,7 +130,7 @@ For Maven:
       <dependency>
         <groupId>io.dapr.spring</groupId>
         <artifactId>dapr-spring-bom</artifactId>
-        <version>1.19.1</version>
+        <version>1.19.3</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -175,17 +177,17 @@ For Maven:
     <dependency>
       <groupId>io.dapr</groupId>
       <artifactId>dapr-sdk</artifactId>
-      <version>1.19.1</version>
+      <version>1.19.3</version>
     </dependency>
     <dependency>
       <groupId>io.dapr</groupId>
       <artifactId>dapr-sdk-actors</artifactId>
-      <version>1.19.1</version>
+      <version>1.19.3</version>
     </dependency>
     <dependency>
       <groupId>io.dapr</groupId>
       <artifactId>dapr-sdk-springboot</artifactId>
-      <version>1.19.1</version>
+      <version>1.19.3</version>
     </dependency>
   </dependencies>
   ...

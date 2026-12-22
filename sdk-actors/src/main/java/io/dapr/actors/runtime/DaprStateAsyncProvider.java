@@ -161,7 +161,7 @@ class DaprStateAsyncProvider {
         }
       }
 
-      operations.add(new ActorStateOperation(operationName, new ActorState(key, value, state.getExpiration())));
+      operations.add(new ActorStateOperation(operationName, new ActorState<>(key, value, state.getExpiration())));
     }
 
     return this.daprClient.saveStateTransactionally(actorType, actorId.toString(), operations);
